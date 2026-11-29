@@ -1,0 +1,17 @@
+﻿**/bin/
+**/obj/
+App_Data/*.db
+App_Data/*.db-shm
+App_Data/*.db-wal
+.vs/
+
+App_Data/keys/
+App_Data/*.log
+App_Data/*service-account*.json
+App_Data/Program.pre-mongodb.txt
+build-*/
+.appdata/
+.dotnet_home/
+App_Data/firebase-build/
+App_Data/single-file-build/
+App_Data/*-build/
