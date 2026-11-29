@@ -393,8 +393,7 @@ app.MapPost("/api/index", async (IFormFile archive, ClaimsPrincipal user) =>
 app.MapPost("/api/index-path", async (HttpContext http, [FromForm] string path, ClaimsPrincipal user) =>
 {
     if (!IsDirectLocalRequest(http)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    var origin = http.Request.Headers.Origin.ToString();
-    if (!string.IsNullOrWhiteSpace(origin) && !string.Equals(origin, $"{http.Request.Scheme}://{http.Request.Host}", StringComparison.OrdinalIgnoreCase)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsSameOrigin(http)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path.Trim().Trim('"'))) return Results.BadRequest(new { error = "Enter the full path to a project folder on this computer." });
     string root; try { root = Path.GetFullPath(path.Trim().Trim('"')); } catch { return Results.BadRequest(new { error = "That folder path is invalid." }); }
     if (!Directory.Exists(root)) return Results.BadRequest(new { error = "Folder not found. Check the path and try again." });
@@ -428,8 +427,7 @@ app.MapPost("/api/index-upload", async (HttpContext http, ClaimsPrincipal user) 
     var form = await http.Request.ReadFormAsync();
     var files = form.Files;
     var projectName = form["projectName"].ToString();
-    var origin = http.Request.Headers.Origin.ToString();
-    if (!string.IsNullOrWhiteSpace(origin) && !string.Equals(origin, $"{http.Request.Scheme}://{http.Request.Host}", StringComparison.OrdinalIgnoreCase)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsSameOrigin(http)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (files.Count == 0) return Results.BadRequest(new { error = "Choose a folder or one or more source files." });
     if (files.Count > 2000) return Results.BadRequest(new { error = "This selection contains over 2,000 files. Choose a smaller project." });
     if (files.Sum(f => f.Length) > 25_000_000) return Results.BadRequest(new { error = "Selected files exceed the 25 MB limit. Choose a smaller project." });
@@ -625,6 +623,15 @@ static bool IsDirectLocalRequest(HttpContext context)
     if (context.Request.Headers.ContainsKey("X-Forwarded-For") || context.Request.Headers.ContainsKey("Forwarded")) return false;
     var host = context.Request.Host.Host;
     return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1" || host == "::1";
+}
+
+static bool IsSameOrigin(HttpContext context)
+{
+    var origin = context.Request.Headers.Origin.ToString();
+    if (string.IsNullOrWhiteSpace(origin)) return true;
+    var scheme = context.Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(scheme)) scheme = context.Request.Scheme;
+    return string.Equals(origin, $"{scheme}://{context.Request.Host}", StringComparison.OrdinalIgnoreCase);
 }
 
 static Task SignIn(HttpContext http, string id, string email, string role)
