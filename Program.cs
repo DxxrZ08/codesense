@@ -122,7 +122,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {
-    if (context.User.Identity?.IsAuthenticated != true && context.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip))
+    if (context.User.Identity?.IsAuthenticated != true && IsDirectLocalRequest(context))
     {
         var localIdentity = new ClaimsIdentity(new[]
         {
@@ -392,7 +392,7 @@ app.MapPost("/api/index", async (IFormFile archive, ClaimsPrincipal user) =>
 
 app.MapPost("/api/index-path", async (HttpContext http, [FromForm] string path, ClaimsPrincipal user) =>
 {
-    if (http.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsDirectLocalRequest(http)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var origin = http.Request.Headers.Origin.ToString();
     if (!string.IsNullOrWhiteSpace(origin) && !string.Equals(origin, $"{http.Request.Scheme}://{http.Request.Host}", StringComparison.OrdinalIgnoreCase)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path.Trim().Trim('"'))) return Results.BadRequest(new { error = "Enter the full path to a project folder on this computer." });
@@ -618,6 +618,14 @@ app.MapFallbackToFile("index.html").AllowAnonymous();
 app.Run();
 
 static string UserId(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+
+static bool IsDirectLocalRequest(HttpContext context)
+{
+    if (context.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)) return false;
+    if (context.Request.Headers.ContainsKey("X-Forwarded-For") || context.Request.Headers.ContainsKey("Forwarded")) return false;
+    var host = context.Request.Host.Host;
+    return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1" || host == "::1";
+}
 
 static Task SignIn(HttpContext http, string id, string email, string role)
 {
