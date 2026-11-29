@@ -8,16 +8,24 @@ public sealed class FirebaseStore
     public bool IsAvailable => db is not null;
     public string? ErrorMessage { get; }
 
-    public FirebaseStore(string projectId, string credentialPath)
+    public FirebaseStore(string projectId, string credentialPath, string? credentialJson = null)
     {
         try
         {
-            if (!File.Exists(credentialPath))
+            Google.Apis.Auth.OAuth2.GoogleCredential credential;
+            if (!string.IsNullOrWhiteSpace(credentialJson))
             {
-                ErrorMessage = $"Firebase credential file not found at: {credentialPath}";
-                return;
+                credential = Google.Apis.Auth.OAuth2.CredentialFactory.FromJson<Google.Apis.Auth.OAuth2.ServiceAccountCredential>(credentialJson).ToGoogleCredential();
             }
-            var credential = Google.Apis.Auth.OAuth2.CredentialFactory.FromFile<Google.Apis.Auth.OAuth2.ServiceAccountCredential>(credentialPath).ToGoogleCredential();
+            else
+            {
+                if (!File.Exists(credentialPath))
+                {
+                    ErrorMessage = $"Firebase credential file not found at: {credentialPath}";
+                    return;
+                }
+                credential = Google.Apis.Auth.OAuth2.CredentialFactory.FromFile<Google.Apis.Auth.OAuth2.ServiceAccountCredential>(credentialPath).ToGoogleCredential();
+            }
             db = new FirestoreDbBuilder { ProjectId = projectId, Credential = credential }.Build();
         }
         catch (Exception ex)

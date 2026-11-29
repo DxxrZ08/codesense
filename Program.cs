@@ -70,6 +70,7 @@ builder.Services.AddRateLimiter(options => options.AddPolicy("auth", context =>
         })));
 
 var firebaseProjectId = builder.Configuration["FIREBASE_PROJECT_ID"] ?? "codesense-8e9df";
+var firebaseCredentialJson = builder.Configuration["FIREBASE_SERVICE_ACCOUNT_JSON"];
 
 var localCredentialPath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "firebase-service-account.json");
 var userProfileCredentialPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "codesense", "firebase-service-account.json");
@@ -86,7 +87,7 @@ if (string.IsNullOrWhiteSpace(firebaseCredentialPath) || !File.Exists(firebaseCr
 }
 
 var databaseAvailable = false;
-var store = new FirebaseStore(firebaseProjectId, firebaseCredentialPath);
+var store = new FirebaseStore(firebaseProjectId, firebaseCredentialPath, firebaseCredentialJson);
 
 if (store.IsAvailable)
 {
@@ -94,7 +95,9 @@ if (store.IsAvailable)
     {
         if (FirebaseApp.DefaultInstance is null)
         {
-            var credential = CredentialFactory.FromFile<ServiceAccountCredential>(firebaseCredentialPath).ToGoogleCredential();
+            var credential = !string.IsNullOrWhiteSpace(firebaseCredentialJson)
+                ? CredentialFactory.FromJson<ServiceAccountCredential>(firebaseCredentialJson).ToGoogleCredential()
+                : CredentialFactory.FromFile<ServiceAccountCredential>(firebaseCredentialPath).ToGoogleCredential();
             FirebaseApp.Create(new AppOptions { Credential = credential, ProjectId = firebaseProjectId });
         }
         databaseAvailable = true;
